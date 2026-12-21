@@ -54,6 +54,18 @@ describe('InputGroup _in / _nin', () => {
 		},
 	);
 
+	test('hides the variable input toggle for a bare dynamic variable', () => {
+		const wrapper = mountGroup({ country: { _in: '$CURRENT_USER.country_access' } }, true);
+
+		expect(wrapper.findComponent({ name: 'VIcon' }).exists()).toBe(false);
+	});
+
+	test('shows the variable input toggle for a regular list', () => {
+		const wrapper = mountGroup({ country: { _in: ['CZ'] } }, true);
+
+		expect(wrapper.findComponent({ name: 'VIcon' }).exists()).toBe(true);
+	});
+
 	test('still renders an array as a list with a trailing empty input', () => {
 		const wrapper = mountGroup({ country: { _in: ['CZ', 'DE'] } }, true);
 		const values = wrapper.findAllComponents(InputComponentStub).map((c) => c.props('value'));
