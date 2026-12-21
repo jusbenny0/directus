@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useCollection } from '@directus/composables';
 import { FieldFilter } from '@directus/types';
+import { isDynamicVariable } from '@directus/utils';
 import { clone, get } from 'lodash-es';
 import { computed, nextTick, onBeforeMount, ref, toRef } from 'vue';
 import InputComponent from './input-component.vue';
@@ -87,6 +88,12 @@ const fieldValue = computed(() => {
 	return get(props.field, `${fieldPath.value}.${comparator.value}`);
 });
 
+const isListComparator = computed(() => ['_in', '_nin'].includes(comparator.value));
+
+// A bare dynamic variable (e.g. `$CURRENT_USER.countries`) used with `_in` / `_nin` is a single
+// non-list value and is rendered like it would be for `_eq`, instead of as a list or `{{ }}` template
+const isDynamicVariableValue = computed(() => isListComparator.value && isDynamicVariable(fieldValue.value));
+
 const {
 	isVariableInputActive,
 	isVariableInputComparator,
@@ -97,8 +104,12 @@ const {
 
 const value = computed<unknown | unknown[]>({
 	get() {
-		if (!isVariableInputActive.value && ['_in', '_nin'].includes(comparator.value)) {
-			return [...(fieldValue.value as (string | number | null)[]).filter((val) => val !== null && val !== ''), null];
+		if (!isVariableInputActive.value && isListComparator.value && !isDynamicVariableValue.value) {
+			const list = Array.isArray(fieldValue.value) ? fieldValue.value : [fieldValue.value];
+			return [
+				...(list as (string | number | null)[]).filter((val) => val !== null && val !== undefined && val !== ''),
+				null,
+			];
 		}
 
 		return fieldValue.value;
@@ -106,7 +117,7 @@ const value = computed<unknown | unknown[]>({
 	set(newVal) {
 		let value;
 
-		if (!isVariableInputActive.value && ['_in', '_nin'].includes(comparator.value)) {
+		if (!isVariableInputActive.value && isListComparator.value && Array.isArray(newVal)) {
 			value = (newVal as (string | number | null)[])
 				.filter((val) => val !== null && val !== '')
 				.map((val) => (typeof val === 'string' ? val.trim() : val));
@@ -174,7 +185,7 @@ function useVariableInput() {
 
 	function determineVariableInput() {
 		if (!isVariableInputComparator.value) return;
-		isVariableInputActive.value = !Array.isArray(fieldValue.value);
+		isVariableInputActive.value = !Array.isArray(fieldValue.value) && !isDynamicVariableValue.value;
 	}
 
 	function onToggleVariableInput() {
@@ -254,7 +265,7 @@ function useVariableInput() {
 	</template>
 
 	<template v-else>
-		<template v-if="['_eq', '_neq', '_lt', '_gt', '_lte', '_gte'].includes(comparator)">
+		<template v-if="['_eq', '_neq', '_lt', '_gt', '_lte', '_gte'].includes(comparator) || isDynamicVariableValue">
 			<InputComponent
 				:is="interfaceType"
 				:choices="choices"
