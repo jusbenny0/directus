@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useCollection } from '@directus/composables';
 import { FieldFilter } from '@directus/types';
-import { isDynamicVariable } from '@directus/utils';
+import { isDynamicVariable, toArray } from '@directus/utils';
 import { clone, get } from 'lodash-es';
 import { computed, nextTick, onBeforeMount, ref, toRef } from 'vue';
 import InputComponent from './input-component.vue';
@@ -90,9 +90,11 @@ const fieldValue = computed(() => {
 
 const isListComparator = computed(() => ['_in', '_nin'].includes(comparator.value));
 
-// A bare dynamic variable (e.g. `$CURRENT_USER.countries`) used with `_in` / `_nin` is a single
-// non-list value and is rendered like it would be for `_eq`, instead of as a list or `{{ }}` template
-const isDynamicVariableValue = computed(() => isListComparator.value && isDynamicVariable(fieldValue.value));
+// A bare dynamic variable (e.g. `$CURRENT_USER.countries`) used with `_in` / `_nin` is a single non-list value.
+// Without variable input it is rendered like it would be for `_eq`. A comma separated string is a list.
+const isDynamicVariableValue = computed(
+	() => isListComparator.value && isDynamicVariable(fieldValue.value) && !String(fieldValue.value).includes(','),
+);
 
 const {
 	isVariableInputActive,
@@ -105,7 +107,7 @@ const {
 const value = computed<unknown | unknown[]>({
 	get() {
 		if (!isVariableInputActive.value && isListComparator.value && !isDynamicVariableValue.value) {
-			const list = Array.isArray(fieldValue.value) ? fieldValue.value : [fieldValue.value];
+			const list = toArray(fieldValue.value);
 			return [
 				...(list as (string | number | null)[]).filter((val) => val !== null && val !== undefined && val !== ''),
 				null,
@@ -185,7 +187,7 @@ function useVariableInput() {
 
 	function determineVariableInput() {
 		if (!isVariableInputComparator.value) return;
-		isVariableInputActive.value = !Array.isArray(fieldValue.value) && !isDynamicVariableValue.value;
+		isVariableInputActive.value = !Array.isArray(fieldValue.value);
 	}
 
 	function onToggleVariableInput() {
@@ -238,7 +240,7 @@ function useVariableInput() {
 
 <template>
 	<VIcon
-		v-if="isVariableInputComparator && (isVariableInputActive || !isDynamicVariableValue)"
+		v-if="isVariableInputComparator"
 		v-tooltip="$t('toggle_variable_input')"
 		class="variable-input-toggle"
 		:class="{ active: isVariableInputActive }"
