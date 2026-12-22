@@ -238,7 +238,7 @@ function useVariableInput() {
 
 <template>
 	<VIcon
-		v-if="isVariableInputComparator && !isDynamicVariableValue"
+		v-if="isVariableInputComparator && (isVariableInputActive || !isDynamicVariableValue)"
 		v-tooltip="$t('toggle_variable_input')"
 		class="variable-input-toggle"
 		:class="{ active: isVariableInputActive }"

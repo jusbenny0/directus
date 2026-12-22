@@ -66,6 +66,17 @@ describe('InputGroup _in / _nin', () => {
 		expect(wrapper.findComponent({ name: 'VIcon' }).exists()).toBe(true);
 	});
 
+	test('keeps the toggle after switching a list holding a dynamic variable to variable input', async () => {
+		const wrapper = mountGroup({ country: { _in: ['$NOW'] } }, true);
+
+		await wrapper.findComponent({ name: 'VIcon' }).trigger('click');
+		const [updated] = wrapper.emitted('update:field')![0] as [Record<string, any>];
+		await wrapper.setProps({ field: updated });
+
+		expect(wrapper.findAll('.variable-input-braces')).toHaveLength(2);
+		expect(wrapper.findComponent({ name: 'VIcon' }).exists()).toBe(true);
+	});
+
 	test('still renders an array as a list with a trailing empty input', () => {
 		const wrapper = mountGroup({ country: { _in: ['CZ', 'DE'] } }, true);
 		const values = wrapper.findAllComponents(InputComponentStub).map((c) => c.props('value'));
